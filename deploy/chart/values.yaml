@@ -1,11 +1,11 @@
 image:
-  repository: registry.rimori.se/language/touriser
+  repository: registry.weixler.me/touriser/touriser
   pullPolicy: IfNotPresent
-  # Set by the pipeline: --set image.tag=<branch>-<sha>
+  # Set when deploying: --set image.tag=main-<sha>
   tag: "latest"
 
 imagePullSecrets:
-  - name: rimori-registry
+  - name: touriser-registry
 
 host: touriser.rimori.se
 

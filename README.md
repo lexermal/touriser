@@ -50,12 +50,20 @@ In dev the service worker only handles install + notifications; offline caching 
 
 ## Deployment
 
-A push to `main` runs tests, builds `registry.rimori.se/language/touriser`, and deploys with Helm (`deploy/chart`) to namespace `touriser` at `touriser.rimori.se`. Pull requests only run tests.
+A push to `main` runs the tests and builds `registry.weixler.me/touriser/touriser:main-<sha>` on GitHub's machines. Nothing runs automatically for pull requests, so run `pnpm lint && pnpm typecheck && pnpm test && pnpm test:e2e` yourself before merging one.
+
+The image is then deployed by hand, from a machine with access to the cluster:
+
+```bash
+git checkout main && git pull
+helm upgrade --install touriser ./deploy/chart --namespace touriser \
+  --set image.tag=main-$(git rev-parse --short=7 HEAD) --wait --timeout 5m
+```
 
 One-time setup:
 
 - DNS: `touriser.rimori.se` → cluster ingress.
-- Repo secrets: `REGISTRY_USERNAME`, `REGISTRY_PASSWORD`, `KUBECONFIG` (base64).
-- Image pull secret `rimori-registry` in namespace `touriser`.
+- Repo secrets: `HARBOR_USERNAME`, `HARBOR_PASSWORD`.
+- Image pull secret `touriser-registry` in namespace `touriser`.
 
 The app needs no runtime secrets.

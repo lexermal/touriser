@@ -1,11 +1,11 @@
-name: Test, build and deploy
+name: Test and build
 
-# Public repo: only pushes to main (and manual runs) deploy. Pull requests from forks
-# only run the test job and never get the registry/cluster secrets.
+# Public repo: this only ever runs for code that is on main, on GitHub's own machines.
+# Never add a self-hosted runner here: a pull request can edit this file and run its code there.
+# The image is deployed by hand, see "Deployment" in the README.
 on:
   push:
     branches: [main]
-  pull_request:
   workflow_dispatch:
 
 concurrency:
@@ -13,11 +13,12 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  REGISTRY: registry.rimori.se
-  IMAGE_NAME: language/touriser
+  REGISTRY: registry.weixler.me
+  IMAGE_NAME: touriser/touriser
 
 jobs:
   test:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -33,9 +34,9 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
 
-  deploy:
+  build:
     needs: test
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -45,8 +46,8 @@ jobs:
       - uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
-          username: ${{ secrets.REGISTRY_USERNAME }}
-          password: ${{ secrets.REGISTRY_PASSWORD }}
+          username: ${{ secrets.HARBOR_USERNAME }}
+          password: ${{ secrets.HARBOR_PASSWORD }}
 
       - name: Image tag
         id: tag
@@ -62,14 +63,3 @@ jobs:
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
-
-      - uses: azure/setup-helm@v4
-
-      - name: Deploy with Helm
-        run: |
-          echo "${{ secrets.KUBECONFIG }}" | base64 -d > "$RUNNER_TEMP/kubeconfig"
-          export KUBECONFIG="$RUNNER_TEMP/kubeconfig"
-          helm upgrade --install touriser ./deploy/chart \
-            --namespace touriser --create-namespace \
-            --set image.tag=${{ steps.tag.outputs.tag }} \
-            --wait --timeout 5m
